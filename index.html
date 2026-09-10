@@ -1,432 +1,790 @@
 <!doctype html>
 <html lang="ja">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>夏休みの自由研究：3Dプリンタでクッキーの型を作る</title>
-  <style>
-    :root {
-      --paper: #f4efdf;
-      --paper-deep: #e9dfc9;
-      --ink: #222629;
-      --muted: #6a6d66;
-      --tomato: #e65b43;
-      --blue: #377a88;
-      --yellow: #e4b84d;
-      --green: #78955a;
-      --brown: #8b5e3c;
-      --shadow: 0 10px 0 rgba(36, 35, 30, .08), 0 18px 35px rgba(36, 35, 30, .08);
-      --sans: "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", sans-serif;
-      --display: "Trebuchet MS", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
-    }
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3Dプリンタでクッキーを作ろう @ 老人発表会2026</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    /* --- cookie palette --- */
+    --dough:       #f8ecd6;
+    --dough-deep:  #eed8b0;
+    --dough-edge:  #e2c391;
+    --crust:       #c9873f;
+    --cocoa:       #8a5524;
+    --choc:        #40261a;
+    --choc-deep:   #26150d;
+    --caramel:     #e9a94f;
+    --cream:       #fffaf1;
+    --muted:       #9a7d59;
+    --gopher:      #6fd0f5;
+    --go-blue:     #00add8;
 
-    * { box-sizing: border-box; }
-    html, body { margin: 0; min-height: 100%; background: #d8d0bd; color: var(--ink); }
-    body { font-family: var(--sans); overflow: hidden; }
-    button { font: inherit; }
+    --font: "Zen Maru Gothic", "Hiragino Maru Gothic ProN", "Hiragino Kaku Gothic ProN",
+            "Yu Gothic", "Meiryo", sans-serif;
+    /* small speckle inside a large tile, so it reads as baked crumb rather than a grid */
+    --chip: radial-gradient(circle at 50% 50%, rgba(120, 82, 45, .5) 0 6%, transparent 9%);
+    --card-shadow: 0 6px 0 var(--dough-edge), 0 16px 30px rgba(38, 21, 13, .12);
+  }
 
-    .deck { width: 100vw; height: 100vh; position: relative; }
-    .slide {
-      display: none;
-      width: 100%; height: 100%; min-height: 560px;
-      position: relative; overflow: hidden; padding: 5.2vh 6vw 6vh;
-      background: var(--paper);
-      isolation: isolate;
-    }
-    .slide.active { display: block; }
-    .slide::before {
-      content: ""; position: absolute; z-index: -1; left: 0; top: 0; width: 100%; height: 16px;
-      background: var(--tomato); opacity: .9;
-    }
-    .slide::after {
-      content: ""; position: absolute; z-index: -1; right: -90px; bottom: -110px; width: 300px; height: 240px;
-      background: var(--yellow); transform: rotate(-13deg); opacity: .2;
-    }
-    .slide[data-tone="blue"]::before { background: var(--blue); }
-    .slide[data-tone="green"]::before { background: var(--green); }
-    .slide[data-tone="yellow"]::before { background: var(--yellow); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: var(--choc-deep);
+    background-image:
+      radial-gradient(circle at 15% 12%, rgba(233, 169, 79, .10), transparent 45%),
+      radial-gradient(circle at 85% 88%, rgba(111, 208, 245, .07), transparent 45%);
+    color: var(--choc);
+    font-family: var(--font);
+    overflow: hidden;
+  }
+  button { font: inherit; color: inherit; }
 
-    .kicker, .label, .eyebrow {
-      display: inline-block; font-size: clamp(11px, 1.15vw, 16px); font-weight: 800;
-      letter-spacing: .08em; color: var(--tomato); text-transform: uppercase;
-    }
-    .eyebrow { color: var(--blue); }
-    h1, h2, h3, p { margin: 0; }
-    h1, h2, h3 { font-family: var(--display); letter-spacing: 0; line-height: 1.08; }
-    h1 { font-size: clamp(44px, 7.2vw, 106px); max-width: 910px; }
-    h2 { font-size: clamp(34px, 5.1vw, 75px); max-width: 940px; }
-    h3 { font-size: clamp(20px, 2vw, 30px); }
-    p, li { font-size: clamp(15px, 1.55vw, 23px); line-height: 1.5; }
-    .small { font-size: clamp(12px, 1.05vw, 16px); color: var(--muted); line-height: 1.45; }
-    .muted { color: var(--muted); }
-    .serif { font-family: Georgia, "Times New Roman", serif; }
+  /* ---------- fixed 16:9 stage, scaled to viewport ---------- */
+  .stage {
+    position: absolute; left: 50%; top: 50%;
+    width: 1280px; height: 720px;
+    transform-origin: center center;
+    transform: translate(-50%, -50%);
+  }
 
-    .stamp {
-      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-      padding: 9px 14px; border: 2px solid currentColor; color: var(--tomato);
-      font-size: clamp(11px, 1.05vw, 15px); font-weight: 900; letter-spacing: .08em;
-      transform: rotate(-3deg); background: rgba(255,255,255,.25);
-    }
-    .rule { width: 100%; height: 2px; background: var(--ink); opacity: .16; margin: 18px 0; }
-    .tape { position: absolute; width: 110px; height: 25px; background: rgba(217, 190, 126, .7); transform: rotate(-5deg); box-shadow: 0 2px 6px rgba(0,0,0,.08); }
+  .slide {
+    display: none;
+    position: absolute; inset: 0;
+    padding: 54px 68px 80px;
+    border-radius: 26px;
+    background: var(--dough);
+    box-shadow: 0 28px 60px rgba(0, 0, 0, .45);
+    overflow: hidden;
+  }
+  .slide.is-active { display: flex; flex-direction: column; }
 
-    .cover { padding-top: 9vh; }
-    .cover .copy { width: 57%; position: relative; z-index: 2; }
-    .cover h1 { margin-top: 18px; }
-    .cover .sub { margin-top: 24px; max-width: 660px; font-size: clamp(17px, 2vw, 29px); }
-    .cover .byline { margin-top: 34px; display: flex; align-items: center; gap: 18px; }
-    .avatar { width: 62px; height: 62px; border-radius: 50%; object-fit: cover; border: 4px solid var(--ink); background: var(--paper-deep); }
-    .byline strong { display: block; font-size: clamp(15px, 1.35vw, 20px); }
-    .byline span { font-size: clamp(12px, 1.1vw, 16px); color: var(--muted); }
-    .cover-art { position: absolute; right: 7vw; top: 15%; width: 37vw; height: 65vh; min-width: 350px; }
-    .cover-art .sun { position: absolute; right: 4%; top: 1%; width: 220px; height: 220px; border: 13px solid var(--yellow); border-radius: 50%; opacity: .8; }
-    .cover-art .printer { position: absolute; right: 12%; bottom: 12%; width: 74%; height: 48%; border: 5px solid var(--ink); background: #d7d9d2; box-shadow: var(--shadow); }
-    .printer::before { content: ""; position: absolute; left: 8%; right: 8%; top: 12%; height: 64%; border: 4px solid var(--ink); background: #eef0eb; }
-    .printer::after { content: ""; position: absolute; left: 43%; top: 20%; width: 18%; height: 8%; background: var(--tomato); box-shadow: 0 72px 0 var(--yellow), -68px 130px 0 var(--blue); }
-    .printer-tag { position: absolute; left: 1%; top: 45%; padding: 12px 16px; background: var(--tomato); color: white; transform: rotate(-8deg); font-weight: 900; box-shadow: 5px 5px 0 var(--ink); }
-    .cookie-orbit { position: absolute; left: 0; bottom: 14%; width: 155px; height: 155px; border: 7px solid var(--brown); border-radius: 50%; background: #d7a469; box-shadow: inset 0 0 0 12px #f1c98b, 7px 9px 0 var(--ink); }
-    .cookie-orbit::before, .cookie-orbit::after { content: ""; position: absolute; width: 16px; height: 16px; border-radius: 50%; background: var(--brown); }
-    .cookie-orbit::before { left: 36px; top: 38px; box-shadow: 58px 20px 0 var(--brown), 34px 62px 0 var(--brown); }
-    .cookie-orbit::after { left: 86px; top: 90px; box-shadow: -50px 11px 0 var(--brown); }
+  /* baked speckle + crust rim, purely decorative */
+  .slide::before {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background-image: var(--chip), var(--chip), var(--chip), var(--chip), var(--chip), var(--chip);
+    background-size: 47px 53px, 61px 43px, 79px 71px, 37px 41px, 97px 89px, 113px 127px;
+    background-position: 12px 30px, 210px 140px, 90px 480px, 640px 60px, 400px 610px, 1120px 400px;
+    background-repeat: repeat;
+    opacity: .22;
+  }
+  .slide::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: 26px;
+    box-shadow: inset 0 0 0 10px var(--dough-deep), inset 0 0 0 13px var(--crust);
+  }
+  .slide > * { position: relative; z-index: 1; }
 
-    .header { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; }
-    .header .right-note { max-width: 280px; text-align: right; color: var(--muted); font-size: clamp(12px, 1.15vw, 17px); line-height: 1.45; }
-    .body { margin-top: 4.5vh; }
-    .body.tight { margin-top: 2.8vh; }
+  /* ---------- shared type ---------- */
+  h1, h2, h3, p, ul, ol { margin: 0; }
+  h2 {
+    font-size: 58px; font-weight: 900; line-height: 1.18; letter-spacing: .01em;
+    color: var(--choc);
+  }
+  h2 .accent { color: var(--cocoa); }
+  .sub { margin-top: 12px; font-size: 24px; font-weight: 500; color: var(--cocoa); line-height: 1.5; }
 
-    .quote { margin-top: 6vh; width: min(780px, 80%); position: relative; }
-    .quote::before { content: "“"; position: absolute; left: -42px; top: -55px; font: 150px Georgia, serif; color: var(--yellow); z-index: -1; }
-    .quote strong { display: block; font-size: clamp(33px, 5vw, 76px); line-height: 1.14; }
-    .quote em { display: block; margin-top: 20px; color: var(--tomato); font-style: normal; font-weight: 900; font-size: clamp(15px, 1.45vw, 21px); }
+  .eyebrow {
+    display: inline-flex; align-items: center; gap: 10px;
+    font-size: 16px; font-weight: 700; letter-spacing: .14em;
+    color: var(--crust); text-transform: uppercase;
+  }
+  .eyebrow::before {
+    content: ""; width: 26px; height: 8px; border-radius: 4px; background: var(--caramel);
+  }
 
-    .three-col { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; }
-    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 38px; align-items: center; }
-    .note { border: 2px solid var(--ink); background: rgba(255,255,255,.26); padding: 22px; min-height: 155px; box-shadow: 5px 6px 0 rgba(34,38,41,.12); }
-    .note h3 { margin-bottom: 12px; }
-    .note p { font-size: clamp(14px, 1.25vw, 18px); }
-    .note:nth-child(2) { transform: translateY(15px) rotate(1.5deg); background: #f6e8b4; }
-    .note:nth-child(3) { transform: rotate(-1.2deg); background: #dcebee; }
+  .body { flex: 1; margin-top: 30px; min-height: 0; display: flex; gap: 44px; align-items: center; }
+  .body.column { flex-direction: column; align-items: stretch; justify-content: center; }
+  .col { flex: 1 1 0; min-width: 0; }
+  .col.narrow { flex: 0 0 400px; }
 
-    .specimen { position: relative; border: 4px solid var(--ink); background: #e0e2dc; min-height: 360px; box-shadow: var(--shadow); padding: 28px; }
-    .specimen img { width: 100%; height: 300px; object-fit: contain; display: block; mix-blend-mode: multiply; }
-    .specimen figcaption { position: absolute; bottom: -16px; left: 26px; padding: 8px 12px; background: var(--yellow); font-size: 13px; font-weight: 900; transform: rotate(-2deg); }
-    .photo-slot { border: 3px dashed var(--blue); background: rgba(55,122,136,.08); min-height: 170px; display: flex; align-items: center; justify-content: center; text-align: center; padding: 22px; color: var(--blue); font-weight: 900; }
-    .photo-slot strong { display: block; font-size: clamp(18px, 1.8vw, 26px); }
-    .photo-slot span { display: block; margin-top: 8px; font-size: 13px; font-weight: 600; }
-    .workflow-shot { width: 100%; height: 112px; object-fit: cover; object-position: center; display: block; margin-top: 10px; border: 2px solid var(--ink); }
+  /* ---------- bullets ---------- */
+  ul.points { list-style: none; padding: 0; display: grid; gap: 18px; }
+  ul.points > li {
+    position: relative; padding-left: 42px;
+    font-size: 29px; font-weight: 700; line-height: 1.45;
+  }
+  ul.points > li::before {
+    content: ""; position: absolute; left: 0; top: .42em;
+    width: 20px; height: 20px; border-radius: 50%;
+    background: var(--cocoa);
+    box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .18);
+  }
+  ul.points ul {
+    list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 10px;
+  }
+  ul.points ul > li {
+    position: relative; padding-left: 26px;
+    font-size: 21px; font-weight: 500; line-height: 1.5; color: var(--cocoa);
+  }
+  ul.points ul > li::before {
+    content: ""; position: absolute; left: 2px; top: .62em;
+    width: 12px; height: 4px; border-radius: 2px; background: var(--crust);
+  }
+  ul.points.tight > li { font-size: 25px; }
+  /* for sparse slides that would otherwise read as mostly empty */
+  ul.points.lead { gap: 26px; }
+  ul.points.lead > li { font-size: 31px; padding-left: 50px; }
+  ul.points.lead > li::before { width: 24px; height: 24px; }
+  ul.points.lead ul > li { font-size: 25px; }
 
-    .big-number { font-family: var(--display); font-weight: 900; font-size: clamp(58px, 9vw, 130px); line-height: .8; color: var(--tomato); }
-    .material { border-left: 10px solid var(--green); padding: 14px 0 14px 24px; }
-    .material h3 { font-size: clamp(25px, 3vw, 46px); }
-    .material p { margin-top: 10px; max-width: 620px; }
-    .warning { margin-top: 22px; padding: 14px 16px; border: 2px solid var(--tomato); color: #a13b2c; font-size: clamp(12px, 1.05vw, 15px); line-height: 1.45; background: #f7e1d8; }
+  /* ---------- figures ----------
+     The stage is a fixed 1280x720 box, so figures are capped in absolute px.
+     Percentage max-heights don't resolve against these auto-height flex parents. */
+  figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 12px; min-width: 0; }
+  .shot {
+    display: block;
+    max-width: 100%; max-height: 400px;
+    border-radius: 18px; background: var(--cream);
+    border: 6px solid var(--cream);
+    box-shadow: var(--card-shadow);
+    object-fit: contain;
+  }
+  figcaption { font-size: 17px; font-weight: 500; color: var(--muted); text-align: center; }
 
-    .cookie-row { display: flex; flex-wrap: wrap; gap: 34px; align-items: flex-end; margin-top: 36px; }
-    .cookie { position: relative; width: 180px; height: 180px; border-radius: 50%; background: #d7a469; border: 7px solid var(--brown); box-shadow: inset 0 0 0 12px #efc486, 6px 8px 0 var(--ink); }
-    .cookie::before, .cookie::after { content: ""; position: absolute; width: 15px; height: 15px; border-radius: 50%; background: var(--brown); }
-    .cookie::before { left: 35px; top: 38px; box-shadow: 60px 20px 0 var(--brown), 34px 78px 0 var(--brown); }
-    .cookie::after { left: 96px; top: 106px; box-shadow: -62px 9px 0 var(--brown); }
-    .cookie .cut { position: absolute; inset: 27px; border: 5px solid #8d5f3a; border-radius: 20px; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 21px; letter-spacing: .04em; color: #8d5f3a; }
-    .cookie.gopher .cut { border-radius: 48% 48% 42% 42%; border-width: 6px; }
-    .cookie.gopher .cut::before { content: "• ᴗ •"; transform: translateY(3px); font-size: 28px; }
-    .cookie-label { text-align: center; margin-top: 16px; font-weight: 900; color: var(--brown); }
+  .stage-figure {
+    flex: 1; min-height: 0; display: flex;
+    justify-content: center; align-items: center; gap: 34px;
+  }
+  .stage-figure .shot { max-height: 430px; }
+  /* two figures side by side need to share the width */
+  .stage-figure.pair figure { flex: 1 1 0; }
+  .stage-figure.pair .shot { max-height: 360px; }
 
-    .steps { margin-top: 4.2vh; display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; align-items: stretch; }
-    .step { position: relative; min-height: 245px; padding: 16px; border-top: 7px solid var(--blue); background: rgba(255,255,255,.35); }
-    .step::after { display: none; }
-    .step .num { font-family: var(--display); color: var(--tomato); font-size: 38px; font-weight: 900; }
-    .step h3 { font-size: clamp(16px, 1.55vw, 22px); margin: 9px 0; }
-    .step p { font-size: clamp(12px, 1.1vw, 16px); color: var(--muted); }
-    .sketch { height: 88px; border: 2px solid var(--ink); margin-top: 15px; background: #fbf8ef; position: relative; overflow: hidden; }
-    .sketch::before, .sketch::after { content: ""; position: absolute; background: var(--ink); opacity: .75; }
-    .sketch::before { width: 65px; height: 2px; left: 19px; top: 30px; transform: rotate(-18deg); box-shadow: 17px 21px 0 var(--ink); }
-    .sketch::after { width: 2px; height: 57px; left: 65px; top: 16px; transform: rotate(17deg); }
-    .step:nth-child(2) .sketch::before { width: 74px; left: 17px; top: 41px; transform: rotate(0); box-shadow: none; }
-    .step:nth-child(3) .sketch::before { width: 45px; height: 45px; left: 35px; top: 21px; border: 3px solid var(--tomato); background: transparent; transform: rotate(45deg); box-shadow: none; }
-    .step:nth-child(3) .sketch::after { left: 91px; top: 27px; height: 32px; }
-    .step:nth-child(4) .sketch::before { width: 84px; height: 42px; left: 25px; top: 27px; background: var(--blue); transform: skewY(-18deg); box-shadow: none; }
-    .step:nth-child(4) .sketch::after { width: 62px; height: 2px; left: 34px; top: 48px; background: white; transform: rotate(-18deg); }
-    .step:nth-child(5) .sketch::before { width: 52px; height: 52px; left: 29px; top: 17px; border: 3px solid var(--tomato); border-radius: 50%; background: transparent; box-shadow: none; }
-    .step:nth-child(5) .sketch::after { width: 56px; height: 4px; left: 27px; top: 42px; background: var(--yellow); transform: rotate(45deg); }
-    .step-image { width: 100%; height: 132px; object-fit: contain; object-position: center; border: 2px solid var(--ink); background: #fbf8ef; display: block; margin-top: 13px; }
+  /* A portrait shot that gets to run the full slide height, alongside the
+     title instead of below it — the text column would otherwise cap it at 400px. */
+  .hero-shot {
+    position: absolute; right: 68px; top: 54px; z-index: 1;
+    height: 608px; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 12px;
+  }
+  .hero-shot .shot { max-height: 576px; }
+  /* no caption to leave room for */
+  .hero-shot .shot:only-child { max-height: 608px; }
 
-    .stencil-demo { border: 7px solid var(--ink); background: #f7f5eb; min-height: 270px; display: flex; flex-direction: column; align-items: center; justify-content: center; box-shadow: 12px 12px 0 var(--blue); }
-    .stencil-demo img { width: 100%; height: 195px; object-fit: cover; object-position: center; display: block; border-bottom: 2px solid var(--ink); }
-    .stencil-demo .word { font-family: var(--display); font-size: clamp(42px, 6.3vw, 92px); font-weight: 900; letter-spacing: .06em; color: var(--ink); border: 4px solid var(--ink); padding: 12px 24px; }
-    .stencil-demo .cutline { margin-top: 18px; width: 75%; border-top: 3px dashed var(--tomato); text-align: center; padding-top: 10px; font-weight: 900; color: var(--tomato); }
-    .stencil-list { display: grid; gap: 18px; }
-    .stencil-list div { display: grid; grid-template-columns: 48px 1fr; gap: 16px; align-items: center; }
-    .stencil-list b { width: 42px; height: 42px; display: grid; place-items: center; border: 2px solid var(--ink); border-radius: 50%; background: var(--yellow); font-family: var(--display); font-size: 22px; }
-    .stencil-list p { font-size: clamp(15px, 1.35vw, 20px); }
+  /* one sentence carrying a slide on its own */
+  .lead-text { font-size: 32px; font-weight: 900; line-height: 1.45; color: var(--choc); }
 
-    .recipe { display: grid; grid-template-columns: 1.1fr .9fr; gap: 48px; align-items: center; margin-top: 5vh; }
-    .recipe-list { display: grid; gap: 18px; }
-    .recipe-item { display: grid; grid-template-columns: 54px 1fr; gap: 18px; align-items: center; }
-    .recipe-item .bubble { width: 54px; height: 54px; display: grid; place-items: center; border-radius: 50%; background: var(--tomato); color: white; font-family: var(--display); font-size: 24px; font-weight: 900; }
-    .recipe-item strong { display: block; font-size: clamp(18px, 1.7vw, 26px); }
-    .recipe-item span { color: var(--muted); font-size: clamp(12px, 1.1vw, 16px); }
-    .bake-sheet { position: relative; min-height: 300px; border: 4px solid var(--ink); background: #cad6d1; box-shadow: var(--shadow); padding: 26px; }
-    .bake-sheet img { width: 100%; height: 245px; object-fit: cover; object-position: center; display: block; }
-    .bake-sheet::before { content: "焼く！"; position: absolute; right: 20px; top: 14px; color: var(--tomato); font-size: 25px; font-weight: 900; transform: rotate(8deg); }
-    .mini-cookie { position: absolute; width: 96px; height: 96px; border-radius: 50%; border: 5px solid var(--brown); background: #d7a469; box-shadow: inset 0 0 0 8px #efc486; }
-    .mini-cookie::before { content: ""; position: absolute; width: 10px; height: 10px; border-radius: 50%; background: var(--brown); left: 22px; top: 25px; box-shadow: 36px 16px 0 var(--brown), 20px 49px 0 var(--brown); }
-    .mini-cookie.one { left: 29px; bottom: 32px; transform: rotate(-8deg); }
-    .mini-cookie.two { left: 136px; bottom: 55px; transform: rotate(9deg); }
-    .mini-cookie.three { left: 245px; bottom: 28px; transform: rotate(-3deg); }
-    .tray-line { position: absolute; left: 22px; right: 22px; bottom: 18px; border-bottom: 2px solid var(--ink); opacity: .2; }
+  /* ---------- step badge ---------- */
+  .step-head { display: flex; align-items: center; gap: 22px; }
+  .step-badge {
+    flex: 0 0 auto; width: 84px; height: 84px; border-radius: 50%;
+    display: grid; place-items: center;
+    font-size: 40px; font-weight: 900; color: var(--cream);
+    background: var(--cocoa);
+    box-shadow: 0 5px 0 var(--choc), inset 0 -5px 0 rgba(0, 0, 0, .18);
+  }
+  .step-head h2 { font-size: 50px; }
 
-    .gallery { margin-top: 4vh; display: grid; grid-template-columns: 1.1fr 1fr 1fr; gap: 22px; align-items: start; }
-    .gallery .shot { min-height: 275px; border: 3px solid var(--ink); background: #fcf8eb; padding: 14px; transform: rotate(-1.5deg); box-shadow: 7px 9px 0 rgba(34,38,41,.11); }
-    .gallery .shot:nth-child(2) { transform: rotate(2deg) translateY(16px); }
-    .gallery .shot:nth-child(3) { transform: rotate(-3deg); }
-    .shot .photo-slot { min-height: 210px; border: 2px dashed var(--green); }
-    .shot .caption { margin-top: 12px; font-weight: 900; font-size: clamp(15px, 1.3vw, 19px); }
+  /* ---------- cover ---------- */
+  .cover { justify-content: center; }
+  .cover .kicker {
+    display: inline-block; align-self: flex-start;
+    padding: 10px 20px; border-radius: 999px;
+    background: var(--cocoa); color: var(--cream);
+    font-size: 19px; font-weight: 700; letter-spacing: .04em;
+  }
+  .cover h1 {
+    margin-top: 26px; max-width: 900px;
+    font-size: 84px; font-weight: 900; line-height: 1.14; color: var(--choc);
+  }
+  .cover h1 em { font-style: normal; color: var(--crust); }
+  .cover .byline {
+    margin-top: 46px; display: flex; align-items: center; gap: 20px;
+  }
+  .cover .byline img {
+    width: 82px; height: 82px; border-radius: 50%; object-fit: cover;
+    border: 5px solid var(--cream); box-shadow: 0 5px 0 var(--dough-edge);
+  }
+  .cover .byline b { display: block; font-size: 26px; font-weight: 900; }
+  .cover .byline span { font-size: 19px; font-weight: 500; color: var(--muted); }
 
-    .failure { display: grid; grid-template-columns: 1fr 1fr; gap: 54px; align-items: center; margin-top: 5vh; }
-    .bad-cookie { position: relative; width: min(350px, 85%); aspect-ratio: 1; border-radius: 45% 55% 44% 56%; background: #4d3428; border: 8px solid #32241f; transform: rotate(-11deg); box-shadow: 12px 13px 0 var(--ink); margin: 10px auto; }
-    .bad-cookie::before { content: "• ︵ •"; position: absolute; left: 18%; top: 28%; color: #d6b38b; font-size: 52px; transform: rotate(7deg); }
-    .bad-cookie::after { content: "COCOA OVERFLOW"; position: absolute; left: 15%; bottom: 19%; color: #d6b38b; font-size: 14px; font-weight: 900; transform: rotate(8deg); }
-    .failure-copy { position: relative; }
-    .failure-copy .scribble { display: inline-block; margin-bottom: 18px; padding: 8px 13px; border: 3px solid var(--tomato); color: var(--tomato); font-weight: 900; transform: rotate(4deg); }
-    .failure-copy strong { display: block; font-size: clamp(29px, 4vw, 60px); line-height: 1.14; }
-    .failure-copy p { margin-top: 18px; color: var(--muted); }
-    .failure-photo { min-height: 310px; border: 4px solid var(--ink); background: #f1d1ab; box-shadow: var(--shadow); padding: 10px; transform: rotate(-2deg); }
-    .failure-photo img { width: 100%; height: 285px; object-fit: cover; object-position: center; display: block; }
+  /* decorative cookie on the cover */
+  .cookie {
+    position: absolute; right: -70px; bottom: -90px;
+    width: 460px; height: 460px; border-radius: 50%;
+    background: radial-gradient(circle at 34% 30%, #e8bd80, #cf9450 62%, #b87c3c);
+    box-shadow: inset 0 -22px 40px rgba(102, 60, 24, .35), 0 18px 0 rgba(64, 38, 26, .10);
+    z-index: 0;
+  }
+  .cookie i {
+    position: absolute; border-radius: 50%; background: #4a2c17;
+    box-shadow: inset 0 -3px 0 rgba(255, 255, 255, .14);
+  }
+  .cookie i:nth-child(1) { width: 52px; height: 52px; left: 68px;  top: 108px; }
+  .cookie i:nth-child(2) { width: 38px; height: 38px; left: 196px; top: 62px; }
+  .cookie i:nth-child(3) { width: 46px; height: 46px; left: 128px; top: 232px; }
+  .cookie i:nth-child(4) { width: 30px; height: 30px; left: 262px; top: 186px; }
+  .cookie i:nth-child(5) { width: 40px; height: 40px; left: 60px;  top: 320px; }
+  .cookie i:nth-child(6) { width: 26px; height: 26px; left: 210px; top: 320px; }
 
-    .reflection { margin-top: 4vh; display: grid; grid-template-columns: 1fr 1fr; gap: 44px; align-items: center; }
-    .measurement { position: relative; min-height: 290px; border: 3px solid var(--ink); background: #fffbed; padding: 20px; }
-    .measurement .cookie-edge { position: absolute; left: 15%; top: 24%; width: 250px; height: 120px; border: 12px solid var(--brown); border-bottom: 0; border-radius: 150px 150px 0 0; transform: rotate(-7deg); }
-    .measurement .wing { position: absolute; left: 16%; top: 29%; width: 90px; height: 52px; border-top: 14px solid var(--tomato); transform: rotate(25deg); }
-    .measurement .measure-line { position: absolute; left: 14%; right: 12%; bottom: 54px; border-bottom: 3px solid var(--blue); }
-    .measurement .measure-line::before { content: "縁 ひろすぎ"; position: absolute; right: 6%; bottom: 9px; color: var(--blue); font-weight: 900; font-size: 15px; }
-    .reflection-copy { padding-left: 5px; }
-    .reflection-copy h3 { font-size: clamp(26px, 3.4vw, 52px); color: var(--tomato); }
-    .reflection-copy p { margin-top: 20px; max-width: 510px; }
+  /* ---------- divider / statement ---------- */
+  .divider, .statement { justify-content: center; align-items: center; text-align: center; }
+  .divider { background: var(--cocoa); }
+  .divider::before { opacity: .16; }
+  .divider::after { box-shadow: inset 0 0 0 10px #6f4520, inset 0 0 0 13px var(--caramel); }
+  .divider h2 { font-size: 76px; color: var(--cream); }
+  .divider .sub { color: var(--dough-deep); font-size: 26px; }
+  .divider .eyebrow { color: var(--caramel); }
 
-    .summary { margin-top: 6vh; max-width: 850px; }
-    .summary li { margin: 18px 0; list-style: none; position: relative; padding-left: 33px; }
-    .summary li::before { content: "✓"; position: absolute; left: 0; color: var(--green); font-size: 24px; font-weight: 900; }
-    .cta { display: inline-block; margin-top: 34px; padding: 16px 24px; background: var(--tomato); color: white; font-size: clamp(22px, 2.2vw, 32px); font-weight: 900; box-shadow: 8px 8px 0 var(--ink); transform: rotate(-2deg); }
-    .footer-note { position: absolute; left: 6vw; bottom: 24px; font-size: 12px; color: var(--muted); letter-spacing: .04em; }
+  .statement h2 { font-size: 68px; max-width: 1020px; }
+  .statement .sub { font-size: 28px; margin-top: 22px; }
 
-    .controls { position: fixed; z-index: 20; right: 22px; bottom: 20px; display: flex; align-items: center; gap: 9px; }
-    .controls button { width: 38px; height: 38px; border: 2px solid var(--ink); border-radius: 50%; background: var(--paper); color: var(--ink); cursor: pointer; font-size: 19px; line-height: 1; box-shadow: 3px 3px 0 rgba(34,38,41,.15); }
-    .controls button:hover { background: var(--yellow); }
-    .counter { min-width: 56px; text-align: center; font-size: 12px; font-weight: 900; color: var(--muted); }
-    .progress { position: fixed; left: 0; bottom: 0; z-index: 21; height: 5px; background: var(--tomato); width: 0; transition: width .25s ease; }
+  /* ---------- tool grid ---------- */
+  .grid {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px;
+  }
+  .grid .card {
+    padding: 26px 24px; border-radius: 20px; min-height: 132px;
+    background: var(--cream); box-shadow: var(--card-shadow);
+    display: flex; flex-direction: column; justify-content: center; gap: 8px;
+  }
+  .grid .card b { font-size: 27px; font-weight: 900; line-height: 1.3; }
+  .grid .card span { font-size: 17px; font-weight: 500; color: var(--muted); line-height: 1.45; }
 
-    @media (max-width: 850px) {
-      body { overflow: auto; }
-      .deck { height: auto; }
-      .slide { min-height: 100vh; height: auto; padding: 48px 7vw 72px; }
-      .cover { padding-top: 70px; }
-      .cover .copy { width: 100%; }
-      .cover-art { position: relative; right: auto; top: auto; width: 100%; height: 290px; min-width: 0; margin-top: 24px; }
-      .cover-art .sun { width: 140px; height: 140px; right: 3%; }
-      .cover-art .printer { right: 8%; width: 70%; height: 58%; bottom: 7%; }
-      .cookie-orbit { width: 110px; height: 110px; left: 2%; bottom: 8%; }
-      .cookie-orbit::before { transform: scale(.72); transform-origin: 0 0; }
-      .three-col, .two-col, .recipe, .failure, .reflection { grid-template-columns: 1fr; gap: 22px; }
-      .steps { grid-template-columns: 1fr; gap: 12px; }
-      .step { min-height: 120px; padding-left: 85px; }
-      .step::after { content: "↓"; right: auto; left: 50%; top: auto; bottom: -20px; }
-      .step:last-child::after { display: none; }
-      .step .num { position: absolute; left: 16px; top: 20px; }
-      .sketch { display: none; }
-      .gallery { grid-template-columns: 1fr; gap: 16px; }
-      .gallery .shot, .gallery .shot:nth-child(2), .gallery .shot:nth-child(3) { transform: none; }
-      .quote { width: 86%; }
-      .header .right-note { max-width: 150px; }
-    }
+  /* ---------- callout / placeholder ---------- */
+  .callout {
+    margin-top: 26px; padding: 20px 24px; border-radius: 18px;
+    background: rgba(233, 169, 79, .22);
+    border-left: 8px solid var(--caramel);
+    font-size: 20px; font-weight: 500; line-height: 1.55; color: var(--cocoa);
+  }
+  /* ---------- Go / Gopher marks ---------- */
+  .gopher { display: block; height: 430px; margin: 0 auto; }
+  .go-logo { display: block; width: 230px; margin: 44px 0 0 50px; }
+  .credit {
+    margin: 22px 0 0 50px; font-size: 14px; font-weight: 500;
+    color: var(--muted); line-height: 1.5;
+  }
 
-    @media print {
-      @page { size: 16in 9in; margin: 0; }
-      body { overflow: visible; background: white; }
-      .deck { width: auto; height: auto; }
-      .slide, .slide.active { display: block; width: 100vw; height: 100vh; page-break-after: always; }
-      .controls, .progress { display: none; }
-    }
-  </style>
+  /* ---------- video ---------- */
+  /* Explicit box: preload="metadata" leaves the element with no intrinsic size. */
+  video.shot { width: 736px; height: 414px; max-height: none; background: #000; }
+
+  /* ---------- chrome: footer, counter, controls ---------- */
+  .footer {
+    position: absolute; left: 68px; right: 68px; bottom: 26px; z-index: 1;
+    display: flex; align-items: center; gap: 12px;
+    font-size: 15px; font-weight: 500; color: var(--muted);
+  }
+  /* page number first, then the running title */
+  .footer .page { order: -1; font-weight: 700; color: var(--crust); }
+  .footer .page::after { content: " ·"; }
+  .divider .footer { color: var(--dough-edge); }
+  .divider .footer .page { color: var(--caramel); }
+  .cover .footer { display: none; }
+
+  .progress {
+    position: fixed; left: 0; top: 0; height: 5px; width: 0;
+    background: var(--caramel); transition: width .25s ease; z-index: 20;
+  }
+  /* Sits on top of the slide, so keep it faint until pointed at. */
+  .controls {
+    position: fixed; right: 18px; bottom: 16px; z-index: 20;
+    display: flex; align-items: center; gap: 10px;
+    color: var(--dough-deep);
+    opacity: .28; transition: opacity .2s ease;
+  }
+  .controls:hover, .controls:focus-within { opacity: 1; }
+  .controls button {
+    width: 40px; height: 40px; border-radius: 50%; cursor: pointer;
+    border: 2px solid rgba(238, 216, 176, .35); background: rgba(64, 38, 26, .55);
+    color: var(--dough); font-size: 17px; line-height: 1;
+    transition: background .15s ease, transform .15s ease;
+  }
+  .controls button:hover { background: var(--cocoa); transform: translateY(-2px); }
+  .controls .counter { font-size: 15px; font-weight: 700; min-width: 62px; text-align: center; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .progress, .controls button { transition: none; }
+  }
+</style>
 </head>
 <body>
-  <main class="deck" aria-live="polite">
-    <section class="slide active cover" data-tone="yellow">
-      <div class="copy">
-        <span class="stamp">夏休みの自由研究 / 老人発表会</span>
-        <h1>3Dプリンタで<br><span style="color:var(--tomato)">クッキーの型</span>を作る</h1>
-        <p class="sub">つくりたいものを、つくれる。<br>そして、食べられる。</p>
-        <div class="byline">
-          <img class="avatar" src="assets/tsuzu-avatar.jpg" alt="Tsuzuのアイコン">
-          <div><strong>Tsuzu / TSUCHIYA Tsuzuki</strong><span>ex-MIS.W 53代 · Web班班長 / SysAd · @tsuzu · @tsuzu_misw</span></div>
-        </div>
+
+<div class="progress" id="progress"></div>
+
+<div class="stage" id="stage">
+
+  <!-- 1 / cover -->
+  <section class="slide cover is-active">
+    <div class="cookie" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <span class="kicker">老人発表会 2026</span>
+    <h1>3Dプリンタで<br><em>クッキー</em>を作ろう</h1>
+    <div class="byline">
+      <img src="./assets/tsuzu-avatar.jpg" alt="Tsuzu のアイコン">
+      <div>
+        <b>53代 Tsuzu</b>
+        <span>@tsuzu_misw</span>
       </div>
-      <div class="cover-art" aria-hidden="true">
-        <div class="sun"></div><div class="cookie-orbit"></div>
-        <div class="printer"><span class="printer-tag">Bambu Lab?</span></div>
+    </div>
+  </section>
+
+  <!-- 2 / 誰? -->
+  <section class="slide">
+    <span class="eyebrow">Who am I</span>
+    <h2>誰?</h2>
+    <div class="body">
+      <div class="col">
+        <ul class="points">
+          <li>53代 Tsuzu (@_tsuzu_, @tsuzu_misw)</li>
+          <li>ex-SysAd, ex-Web班長</li>
+          <li>ソフトウェアエンジニア
+            <ul><li>Kubernetesでご飯食べてます</li></ul>
+          </li>
+        </ul>
       </div>
-      <div class="footer-note">Kubernetesで生計を立てている Software Engineer の、ある夏の工作記録</div>
-    </section>
-
-    <section class="slide" data-tone="blue">
-      <div class="header"><div><span class="eyebrow">01 / きっかけ</span><h2>最近、Accept Cookies<br>増えましたよね。</h2></div><div class="right-note">Webを見ていると、<br>まずボタンを押す時代。</div></div>
-      <div class="quote"><strong>Accept しないと<br>食べられない Cookie。</strong><em>この言葉を、本物にしてみたい。</em></div>
-      <div class="tape" style="right:16%;top:54%;"></div>
-    </section>
-
-    <section class="slide" data-tone="yellow">
-      <div class="header"><div><span class="kicker">02 / 仮説</span><h2>3Dプリンタなら、<br>たぶん型も作れる。</h2></div><div class="right-note">自由研究なので<br>まずは仮説から。</div></div>
-      <div class="body">
-        <div class="three-col">
-          <article class="note"><div class="big-number">01</div><h3>欲しい形を描く</h3><p>既製品を探すより、欲しいものを欲しい形で。</p></article>
-          <article class="note"><div class="big-number">02</div><h3>データにする</h3><p>イラストからSVG、SVGから立体へ。</p></article>
-          <article class="note"><div class="big-number">03</div><h3>印刷して試す</h3><p>失敗しても、直してもう一度作れる。</p></article>
-        </div>
+      <div class="col narrow">
+        <figure>
+          <img class="shot" src="./assets/tsuzu-avatar.jpg" alt="Tsuzu のアイコン">
+        </figure>
       </div>
-    </section>
+    </div>
+    <div class="footer"><span>3Dプリンタでクッキーを作ろう</span><span class="page"></span></div>
+  </section>
 
-    <section class="slide" data-tone="blue">
-      <div class="header"><div><span class="eyebrow">03 / 3Dプリンタ</span><h2>まず、プリンタを<br>買いました。</h2></div><div class="right-note">今回の観察対象<br>Desktop FDM printer</div></div>
-      <div class="body two-col">
-        <figure class="specimen"><img src="assets/3d_printer_image.jpg" alt="TsuzuのBambu Lab P1SとAMS"><figcaption>今回の実機：Bambu Lab P1S + AMS</figcaption></figure>
-        <div>
-          <h3 style="font-size:clamp(25px,3vw,44px);">おすすめしたい理由</h3>
-          <div class="rule"></div>
-          <p>・箱から出して、かなり早く印刷できる<br>・小さな「こうしたい」をすぐ試せる<br>・生活の中の道具を、自分仕様にできる</p>
-          <div class="photo-slot" style="margin-top:22px; min-height:120px; background:#dfe8d5; border-color:var(--green);"><div><strong>印刷前の画面</strong><img class="workflow-shot" src="assets/gopher_prepare_3dprint_on_bambu.jpg" alt="Bambu StudioでPLA Pureをセットした印刷前画面"><span>AMSにPLA Pureをセットして印刷</span></div></div>
-        </div>
+  <!-- 3 / 背景 -->
+  <section class="slide">
+    <span class="eyebrow">Background</span>
+    <h2>背景</h2>
+    <div class="body">
+      <div class="col" style="max-width:600px;">
+        <p class="lead-text">
+          現役時代からよくプロ研発表会で<br>Gopherをネタにしていました。
+        </p>
       </div>
-    </section>
+    </div>
+    <figure class="hero-shot">
+      <img class="shot" src="./assets/flappy_gopher_online.png" alt="Flappy Gopher Online のスライド">
+      <figcaption>Flappy Gopher Online</figcaption>
+    </figure>
+    <div class="footer"><span>3Dプリンタでクッキーを作ろう</span><span class="page"></span></div>
+  </section>
 
-    <section class="slide" data-tone="green">
-      <div class="header"><div><span class="kicker">04 / 材料</span><h2>今回のフィラメント：<br>PLA Pure</h2></div><div class="right-note">素材を知ると、<br>使いどころが見えてくる。</div></div>
-      <div class="body two-col">
-        <div class="material"><h3>植物由来の樹脂<br><span style="color:var(--green)">PLA</span> を使う。</h3><p>扱いやすく、造形の練習に向いているフィラメント。今回は「型」という、小さくて形が大事なものに使いました。</p><div class="warning">食品に触れる用途では、素材だけでなく、ノズル・積層面・洗浄・保管まで確認が必要。今回は発表用の試作として扱います。</div></div>
-        <div class="note" style="background:#dfe8d5; transform:rotate(2deg);"><span class="label" style="color:var(--green)">specimen note</span><h3 style="margin-top:20px;">Pure のよさ</h3><p>色がきれい。<br>出力の様子が見やすい。<br>「素材を選ぶ」体験になる。</p></div>
+  <!-- 4 / Gopherって誰？ -->
+  <section class="slide">
+    <span class="eyebrow">Mascot</span>
+    <h2>Gopherって誰？</h2>
+    <div class="body">
+      <div class="col">
+        <ul class="points lead">
+          <li>Go言語のマスコットキャラクター</li>
+        </ul>
+        <img class="go-logo" src="./assets/go-logo-blue.svg" alt="Go言語のロゴ">
+        <p class="credit">Gopher designed by Renée French / CC BY 3.0<br>vector by Takuya Ueda</p>
       </div>
-    </section>
-
-    <section class="slide" data-tone="yellow">
-      <div class="header"><div><span class="kicker">05 / つくるもの</span><h2>Cookie を<br>2種類つくります。</h2></div><div class="right-note">食べるところまでが<br>今回の研究。</div></div>
-      <div class="body">
-        <div class="cookie-row">
-          <div><div class="cookie"><div class="cut">ACCEPT</div></div><div class="cookie-label">Accept Cookies</div></div>
-          <div><div class="cookie gopher"><div class="cut"></div></div><div class="cookie-label">Gopher Cookie</div></div>
-          <div class="note" style="max-width:360px; margin-left:auto; transform:rotate(2deg);"><h3>Gopher</h3><p>Go言語のGopher。<br>私のTwitterアイコンにもなっているやつです。</p></div>
-        </div>
+      <div class="col">
+        <img class="gopher" src="./assets/gopher.svg" alt="Go言語のマスコットキャラクター Gopher">
       </div>
-    </section>
+    </div>
+    <div class="footer"><span>3Dプリンタでクッキーを作ろう</span><span class="page"></span></div>
+  </section>
 
-    <section class="slide" data-tone="blue">
-      <div class="header"><div><span class="eyebrow">06 / 型づくり</span><h2>イラストから、<br>立体へ。</h2></div><div class="right-note">デジタルの手順だけど、<br>やっていることは工作。</div></div>
-      <div class="steps">
-        <article class="step"><div class="num">01</div><h3>白黒で描く</h3><p>「抜く部分」と「残す部分」を決める。</p><img class="step-image" src="assets/gopher_illustration.jpg" alt="白黒のGopherイラスト"></article>
-        <article class="step"><div class="num">02</div><h3>InkscapeでSVGに</h3><p>線を、編集できる形にする。</p><img class="step-image" src="assets/goper_inkskape_paths.jpg" alt="Inkscapeでパス化した画面"></article>
-        <article class="step"><div class="num">03</div><h3>輪郭を整える</h3><p>穴、線、つながりをチェック。</p><img class="step-image" src="assets/gopher_outer_model.jpg" alt="Fusionで作ったGopher型の輪郭"></article>
-        <article class="step"><div class="num">04</div><h3>Fusionでモデル化</h3><p>押し出し、厚み、持ち手を足す。</p><img class="step-image" src="assets/gopher_face_model.jpg" alt="Fusionで作った顔パーツのモデル"></article>
-        <article class="step"><div class="num">05</div><h3>印刷！</h3><p>まずは小さく試してみる。</p><img class="step-image" src="assets/gopher_printed_3dmodels.jpg" alt="印刷したGopherの型"></article>
+  <!-- 5 / 3Dプリンタ -->
+  <section class="slide">
+    <span class="eyebrow">Hardware</span>
+    <h2>3Dプリンタ</h2>
+    <div class="body">
+      <div class="col">
+        <ul class="points">
+          <li>昨年のブラックフライデーで3Dプリンタを購入</li>
+          <li>Bambu Lab P1S + AMS2 Pro (¥99,800)
+            <ul><li>積層式 (FDM): 熱で溶かした樹脂を積み重ねて造形する方式</li></ul>
+          </li>
+        </ul>
       </div>
-      <div class="footer-note">型は「食べる道具」なので、設計の時点で洗いやすさも考える。</div>
-    </section>
-
-    <section class="slide" data-tone="green">
-      <div class="header"><div><span class="kicker">07 / Gopher型</span><h2>アイコンを、<br>クッキーに変換。</h2></div><div class="right-note">線画にすると、<br>型にしやすい。</div></div>
-      <div class="body two-col">
-        <div class="photo-slot" style="min-height:330px; background:#dfe8d5; border-color:var(--green);"><div><img src="assets/gopher_illustration.jpg" alt="Gopherの元イラスト" style="width:180px;height:210px;object-fit:contain;margin-bottom:12px;"><strong>元のイラスト</strong><span>この顔を型にしたい</span></div></div>
-        <div class="note" style="background:#f6e8b4; transform:rotate(-2deg);"><span class="label">design memo</span><h3 style="margin-top:20px;">線を減らすと、<br>表情が残る。</h3><p style="margin-top:14px;">細かいディテールは焼くと埋もれるので、特徴を残しながら大胆に単純化します。</p><div class="rule"></div><p class="small">観察：元画像 → 輪郭 → 型の「抜け」</p></div>
+      <div class="col narrow">
+        <figure>
+          <img class="shot" src="./assets/3d_printer_image.jpg" alt="Bambu Lab P1S 3Dプリンタ">
+          <figcaption>Bambu Lab P1S + AMS2 Pro</figcaption>
+        </figure>
       </div>
-    </section>
+    </div>
+    <div class="footer"><span>3Dプリンタでクッキーを作ろう</span><span class="page"></span></div>
+  </section>
 
-    <section class="slide" data-tone="blue">
-      <div class="header"><div><span class="eyebrow">08 / ステンシル</span><h2>文字なら、<br>Fusionだけでも作れる。</h2></div><div class="right-note">切り抜きの橋渡しだけ、<br>忘れずに。</div></div>
-      <div class="body two-col">
-        <div class="stencil-demo"><img src="assets/accept_stencil_fusion.jpg" alt="Fusionで作ったAcceptステンシル"><div class="cutline">文字を押し出す → 印刷</div></div>
-        <div class="stencil-list">
-          <div><b>1</b><p>Fusionで文字を入力</p></div>
-          <div><b>2</b><p>型にしたい高さまで押し出す</p></div>
-          <div><b>3</b><p>読める向き、持ち手を確認</p></div>
-          <div><b>4</b><p><strong>印刷！</strong>　文字はすぐ形になる</p></div>
-        </div>
+  <!-- 6 / 印刷してる様子 (video) -->
+  <section class="slide">
+    <span class="eyebrow">In action</span>
+    <h2>印刷してる様子</h2>
+    <div class="body column">
+      <div class="stage-figure">
+        <figure>
+          <video class="shot" src="./assets/printing_3dbenchy.MP4"
+                 muted loop playsinline preload="metadata" controls></video>
+          <figcaption>#3DBenchy を印刷中</figcaption>
+        </figure>
       </div>
-    </section>
+    </div>
+    <div class="footer"><span>3Dプリンタでクッキーを作ろう</span><span class="page"></span></div>
+  </section>
 
-    <section class="slide" data-tone="yellow">
-      <div class="header"><div><span class="kicker">09 / 実験開始</span><h2>クッキー制作、<br>開始。</h2></div><div class="right-note">データを作るだけでは、<br>まだ食べられない。</div></div>
-      <div class="recipe">
-        <div class="recipe-list">
-          <div class="recipe-item"><div class="bubble">01</div><div><strong>生地をつくる</strong><span>材料を混ぜて、冷やす。</span></div></div>
-          <div class="recipe-item"><div class="bubble">02</div><div><strong>型をとる</strong><span>押す。抜く。並べる。</span></div></div>
-          <div class="recipe-item"><div class="bubble">03</div><div><strong>焼く！</strong><span>オーブンの前で待つ。</span></div></div>
-        </div>
-        <div class="bake-sheet" aria-label="焼く前のクッキーの写真"><img src="assets/created_cut_materials.jpg" alt="型抜きした焼く前のGopher生地"><div class="tray-line"></div></div>
+  <!-- 7 / PLA Pure -->
+  <section class="slide">
+    <span class="eyebrow">Filament</span>
+    <h2>PLA Pure</h2>
+    <div class="body column">
+      <ul class="points lead" style="max-width:1080px;">
+        <li>Bambu Labが出している食品接触安全基準認証済みのPLAフィラメント</li>
+        <li>とはいえ、食品接触安全基準認証済みであっても、実際に食品に使用する際は<strong style="color:var(--crust);">自己責任</strong></li>
+      </ul>
+    </div>
+    <div class="footer"><span>3Dプリンタでクッキーを作ろう</span><span class="page"></span></div>
+  </section>
+
+  <!-- 8 / statement -->
+  <section class="slide statement">
+    <span class="eyebrow" style="align-self:center;">Idea</span>
+    <h2>そうだ、<br>Gopherクッキーを作ろう<span class="accent">...！</span></h2>
+  </section>
+
+  <!-- 9 / 材料 / 道具 -->
+  <section class="slide">
+    <span class="eyebrow">Ingredients</span>
+    <h2>材料 / 道具</h2>
+    <div class="body column">
+      <div class="grid">
+        <div class="card"><b>3Dプリンタ</b><span>Bambu Lab P1S</span></div>
+        <div class="card"><b>PLA Pure<br>フィラメント</b><span>食品接触安全基準認証済み</span></div>
+        <div class="card"><b>CADソフト</b><span>Fusion で立体化</span></div>
+        <div class="card"><b>Inkscape /<br>Illustrator</b><span>イラストをSVGパスに</span></div>
+        <div class="card"><b>クッキー生地</b><span>詳細は省略</span></div>
+        <div class="card"><b>オーブン</b><span>焼く</span></div>
       </div>
-    </section>
+    </div>
+    <div class="footer"><span>3Dプリンタでクッキーを作ろう</span><span class="page"></span></div>
+  </section>
 
-    <section class="slide" data-tone="green">
-      <div class="header"><div><span class="kicker">10 / 結果</span><h2>できた。<br>ちゃんと Cookie。</h2></div><div class="right-note">押したら食べられる。<br>仮説、だいたい正しい。</div></div>
-      <div class="gallery">
-        <div class="shot"><div class="photo-slot"><img src="assets/baked_gophers.jpg" alt="焼き上がったGopherクッキー" style="width:100%;height:210px;object-fit:cover;object-position:center;"></div><div class="caption">Gopher Cookie：焼き上がり</div></div>
-        <div class="shot"><div class="photo-slot"><img src="assets/gopher_and_cut_materials.jpg" alt="Gopherの型と生地" style="width:100%;height:210px;object-fit:cover;object-position:center;"></div><div class="caption">型と生地：つながった</div></div>
-        <div class="shot"><div class="photo-slot"><img src="assets/accept_printed_model.jpg" alt="印刷したAcceptステンシル" style="width:100%;height:210px;object-fit:cover;object-position:center;"></div><div class="caption">Acceptステンシル：印刷完了</div></div>
+  <!-- 10 / divider -->
+  <section class="slide divider">
+    <span class="eyebrow">Recipe</span>
+    <h2>クッキー型を作ろう</h2>
+    <p class="sub">イラスト → SVG → 3Dモデル → 印刷 → 焼く</p>
+    <div class="footer"><span>3Dプリンタでクッキーを作ろう</span><span class="page"></span></div>
+  </section>
+
+  <!-- 11 / step 1 -->
+  <section class="slide">
+    <div class="step-head">
+      <div class="step-badge">1</div>
+      <div>
+        <span class="eyebrow">Step 1</span>
+        <h2>白黒で描く</h2>
       </div>
-    </section>
-
-    <section class="slide" data-tone="blue">
-      <div class="header"><div><span class="eyebrow">11 / おまけ</span><h2>ココアパウダー、<br>入れすぎました。</h2></div><div class="right-note">失敗は、<br>自由研究の大事な結果。</div></div>
-      <div class="failure"><div class="failure-photo"><img src="assets/baked_gophers.jpg" alt="ココアパウダーを入れすぎたGopherクッキーを含む焼き上がり"></div><div class="failure-copy"><span class="scribble">観察結果：やばい</span><strong>Gopherくんが<br>闇落ちした。</strong><p>ココアの香りは良い。<br>でも、見た目は想定していなかった方向へ。</p></div></div>
-    </section>
-
-    <section class="slide" data-tone="yellow">
-      <div class="header"><div><span class="kicker">12 / 反省</span><h2>型の縁が広すぎて、<br>羽根ができた。</h2></div><div class="right-note">設計のミスは、<br>焼くとよく見える。</div></div>
-      <div class="reflection"><div class="measurement"><div class="cookie-edge"></div><div class="wing"></div><div class="measure-line"></div></div><div class="reflection-copy"><h3>次は、縁を細く。</h3><p>抜きやすさを優先して縁を広くしたら、焼いたときに「羽根」のような余白が生まれました。</p><p class="small" style="margin-top:22px;">反省：使いやすさと、できあがりの見た目は別々に検証する。</p></div></div>
-    </section>
-
-    <section class="slide" data-tone="green">
-      <div class="header"><div><span class="kicker">13 / まとめ</span><h2>3Dプリンタは、<br>自由研究の道具になる。</h2></div><div class="right-note">つくる → 試す → 直す。<br>この反復がたのしい。</div></div>
-      <div class="summary">
-        <ul><li>欲しいものを、自分のサイズ・形で作れる</li><li>デジタルのデータが、手で使える道具になる</li><li>失敗しても、次の印刷で直せる</li></ul>
-        <div class="cta">みんなも3Dプリンタを買おう！</div>
+    </div>
+    <div class="body">
+      <div class="col narrow">
+        <ul class="points tight">
+          <li>「抜く部分」と「残す部分」を決める。</li>
+        </ul>
       </div>
-      <div class="footer-note">Thank you / Tsuzu · ex-MIS.W 53代 · @tsuzu · @tsuzu_misw</div>
-    </section>
+      <div class="col">
+        <figure>
+          <img class="shot" src="./assets/gopher_illustration.jpg" alt="白黒で描いたGopherのイラスト">
+        </figure>
+      </div>
+    </div>
+    <div class="footer"><span>クッキー型を作ろう</span><span class="page"></span></div>
+  </section>
 
-    <section class="slide cover" data-tone="tomato">
-      <div class="copy"><span class="stamp">おしまい / 質問歓迎</span><h1 style="margin-top:28px;">ご清聴<br><span style="color:var(--blue)">ありがとうございました。</span></h1><p class="sub">次は、何を型にしようかな。</p></div>
-      <div class="cover-art" aria-hidden="true"><div class="sun" style="border-color:var(--blue)"></div><div class="cookie-orbit" style="background:#9c704e"></div><div class="printer" style="background:#dce8d5"><span class="printer-tag" style="background:var(--blue)">PRINT!</span></div></div>
-    </section>
-  </main>
+  <!-- 12 / step 2 -->
+  <section class="slide">
+    <div class="step-head">
+      <div class="step-badge">2</div>
+      <div>
+        <span class="eyebrow">Step 2</span>
+        <h2>InkscapeでイラストをSVGに</h2>
+      </div>
+    </div>
+    <div class="body">
+      <div class="col narrow">
+        <ul class="points tight">
+          <li>ビットマップ画像の線を編集できる形にする。</li>
+        </ul>
+      </div>
+      <div class="col">
+        <figure>
+          <img class="shot" src="./assets/goper_inkskape_paths.jpg" alt="Inkscapeで編集可能になったパス">
+        </figure>
+      </div>
+    </div>
+    <div class="footer"><span>クッキー型を作ろう</span><span class="page"></span></div>
+  </section>
 
-  <nav class="controls" aria-label="スライド操作">
-    <button type="button" id="prev" aria-label="前のスライド">←</button>
-    <div class="counter" id="counter">01 / 15</div>
-    <button type="button" id="next" aria-label="次のスライド">→</button>
-  </nav>
-  <div class="progress" id="progress"></div>
+  <!-- 13 / step 3 -->
+  <section class="slide">
+    <div class="step-head">
+      <div class="step-badge">3</div>
+      <div>
+        <span class="eyebrow">Step 3</span>
+        <h2>CADソフトで平面から立体を作成</h2>
+      </div>
+    </div>
+    <div class="body column">
+      <p class="sub" style="margin:0 0 18px;">SVGをインポートして立体形状に変換</p>
+      <div class="stage-figure pair">
+        <figure><img class="shot" src="./assets/gopher_face_model.jpg" alt="CADで作成したGopherの顔モデル"><figcaption>顔（スタンプ）：生地に押し込む</figcaption></figure>
+        <figure><img class="shot" src="./assets/gopher_outer_model.jpg" alt="CADで作成したGopherの外側モデル"><figcaption>外側（抜き型）：生地を抜く</figcaption></figure>
+      </div>
+    </div>
+    <div class="footer"><span>クッキー型を作ろう</span><span class="page"></span></div>
+  </section>
 
-  <script>
-    (() => {
-      const slides = [...document.querySelectorAll('.slide')];
-      const counter = document.getElementById('counter');
-      const progress = document.getElementById('progress');
-      let current = 0;
-      const show = (index) => {
-        current = (index + slides.length) % slides.length;
-        slides.forEach((slide, i) => slide.classList.toggle('active', i === current));
-        counter.textContent = `${String(current + 1).padStart(2, '0')} / ${String(slides.length).padStart(2, '0')}`;
-        progress.style.width = `${((current + 1) / slides.length) * 100}%`;
-        history.replaceState(null, '', `#${current + 1}`);
-      };
-      document.getElementById('prev').addEventListener('click', () => show(current - 1));
-      document.getElementById('next').addEventListener('click', () => show(current + 1));
-      document.addEventListener('keydown', (event) => {
-        if (['ArrowRight', 'PageDown', ' ', 'Enter'].includes(event.key)) { event.preventDefault(); show(current + 1); }
-        if (['ArrowLeft', 'PageUp', 'Backspace'].includes(event.key)) { event.preventDefault(); show(current - 1); }
-        if (event.key === 'Home') show(0);
-        if (event.key === 'End') show(slides.length - 1);
-      });
-      const requested = Number(location.hash.slice(1));
-      show(Number.isInteger(requested) && requested > 0 ? requested - 1 : 0);
-    })();
-  </script>
+  <!-- 14 / step 4 -->
+  <section class="slide">
+    <div class="step-head">
+      <div class="step-badge">4</div>
+      <div>
+        <span class="eyebrow">Step 4</span>
+        <h2>STL形式でエクスポート</h2>
+      </div>
+    </div>
+    <div class="body column">
+      <div class="stage-figure">
+        <figure><img class="shot" src="./assets/gopher_prepare_3dprint_on_bambu.jpg" alt="Bambu Studioでの印刷準備"><figcaption>Bambu Studio で印刷準備</figcaption></figure>
+      </div>
+    </div>
+    <div class="footer"><span>クッキー型を作ろう</span><span class="page"></span></div>
+  </section>
+
+  <!-- 15 / step 5 -->
+  <section class="slide">
+    <div class="step-head">
+      <div class="step-badge">5</div>
+      <div>
+        <span class="eyebrow">Step 5</span>
+        <h2>3Dプリンタで印刷して完成！</h2>
+      </div>
+    </div>
+    <div class="body column">
+      <div class="stage-figure">
+        <figure><img class="shot" src="./assets/gopher_printed_3dmodels.jpg" alt="3Dプリンタで印刷したGopherの型"></figure>
+      </div>
+    </div>
+    <div class="footer"><span>クッキー型を作ろう</span><span class="page"></span></div>
+  </section>
+
+  <!-- 16 / step 6 -->
+  <section class="slide">
+    <div class="step-head">
+      <div class="step-badge">6</div>
+      <div>
+        <span class="eyebrow">Step 6</span>
+        <h2>クッキー型を使ってクッキーを作る</h2>
+      </div>
+    </div>
+    <div class="body column">
+      <div class="stage-figure">
+        <figure><img class="shot" src="./assets/gopher_and_cut_materials.jpg" alt="Gopherのクッキー型とカットした生地"></figure>
+      </div>
+    </div>
+    <div class="footer"><span>クッキー型を作ろう</span><span class="page"></span></div>
+  </section>
+
+  <!-- 17 / step 7 -->
+  <section class="slide">
+    <div class="step-head">
+      <div class="step-badge">7</div>
+      <div>
+        <span class="eyebrow">Step 7</span>
+        <h2>量産</h2>
+      </div>
+    </div>
+    <div class="body column">
+      <div class="stage-figure">
+        <figure><img class="shot" src="./assets/created_cut_materials.jpg" alt="量産したGopherクッキーの生地"></figure>
+      </div>
+    </div>
+    <div class="footer"><span>クッキー型を作ろう</span><span class="page"></span></div>
+  </section>
+
+  <!-- 18 / step 8 -->
+  <section class="slide">
+    <div class="step-head">
+      <div class="step-badge">8</div>
+      <div>
+        <span class="eyebrow">Step 8</span>
+        <h2>焼いて完成！</h2>
+      </div>
+    </div>
+    <div class="body column">
+      <div class="stage-figure">
+        <figure><img class="shot" src="./assets/baked_gophers.jpg" alt="焼き上がったGopherクッキー"></figure>
+      </div>
+    </div>
+    <div class="footer"><span>クッキー型を作ろう</span><span class="page"></span></div>
+  </section>
+
+  <!-- 19 / もう1種類 -->
+  <section class="slide">
+    <span class="eyebrow">Bonus</span>
+    <h2>もう1種類作りました</h2>
+    <div class="body">
+      <div class="col narrow">
+        <ul class="points tight">
+          <li>最近Webでよく見るあの「Accept Cookies」ボタンを作りたい</li>
+        </ul>
+      </div>
+      <div class="col">
+        <figure>
+          <img class="shot" src="./assets/accept-cookies.webp" alt="Accept Cookies のバナー">
+        </figure>
+      </div>
+    </div>
+    <div class="footer"><span>Accept Cookies</span><span class="page"></span></div>
+  </section>
+
+  <!-- 20 / ステンシル -->
+  <section class="slide">
+    <span class="eyebrow">Bonus</span>
+    <h2>ステンシルを作る</h2>
+    <div class="body column">
+      <div class="stage-figure">
+        <figure><img class="shot" src="./assets/accept_stencil_fusion.jpg" alt="Fusionで作成したAccept Cookiesのステンシル"><figcaption>Fusion でステンシル化</figcaption></figure>
+      </div>
+    </div>
+    <div class="footer"><span>Accept Cookies</span><span class="page"></span></div>
+  </section>
+
+  <!-- 21 / 印刷！ -->
+  <section class="slide">
+    <span class="eyebrow">Bonus</span>
+    <h2>印刷！</h2>
+    <div class="body column">
+      <div class="stage-figure">
+        <figure><img class="shot" src="./assets/accept_printed_model.jpg" alt="印刷したAccept Cookiesのモデル"></figure>
+      </div>
+    </div>
+    <div class="footer"><span>Accept Cookies</span><span class="page"></span></div>
+  </section>
+
+  <!-- 22 / 完成 -->
+  <section class="slide">
+    <span class="eyebrow">Bonus</span>
+    <h2>完成</h2>
+    <div class="body">
+      <div class="col" style="max-width:600px;">
+        <p class="lead-text">
+          同意しないと<br>食べられないCookies
+        </p>
+      </div>
+    </div>
+    <figure class="hero-shot">
+      <img class="shot" src="./assets/optimized/accept_cookies.jpg" alt="完成したAccept Cookiesクッキー">
+    </figure>
+    <div class="footer"><span>Accept Cookies</span><span class="page"></span></div>
+  </section>
+
+  <!-- 23 / 反省点 -->
+  <section class="slide">
+    <span class="eyebrow">Lessons</span>
+    <h2>反省点</h2>
+    <div class="body">
+      <div class="col">
+        <ul class="points tight">
+          <li>型が分厚すぎて羽ができてしまった
+            <ul><li>もう少し薄く設計すれば羽ができにくくなりそう</li></ul>
+          </li>
+          <li>普通にお菓子作りが下手
+            <ul><li>よくわからず余ったココアパウダーかけまくったらヤバいGopherくんになってしまった</li></ul>
+          </li>
+        </ul>
+      </div>
+      <div class="col narrow">
+        <figure>
+          <img class="shot" src="./assets/optimized/daed-gopher.jpg" alt="ココアパウダーをかけすぎたGopherクッキー">
+          <figcaption>ヤバいGopherくん</figcaption>
+        </figure>
+      </div>
+    </div>
+    <div class="footer"><span>3Dプリンタでクッキーを作ろう</span><span class="page"></span></div>
+  </section>
+
+  <!-- 24 / まとめ -->
+  <section class="slide">
+    <span class="eyebrow">Wrap up</span>
+    <h2>まとめ</h2>
+    <div class="body column">
+      <ul class="points lead" style="max-width:1040px;">
+        <li>みんなも3Dプリンタを買おう
+          <ul>
+            <li>意外とやすい(3万以下)、A1 miniなら結構コンパクト...！</li>
+            <li>最近はAIが3Dモデルも作ってくれるよ</li>
+          </ul>
+        </li>
+      </ul>
+    </div>
+    <div class="footer"><span>53代 Tsuzu (@tsuzu_misw)</span><span class="page"></span></div>
+  </section>
+
+</div>
+
+<nav class="controls" aria-label="スライド操作">
+  <button id="prev" type="button" aria-label="前のスライド">◀</button>
+  <span class="counter" id="counter">1 / 1</span>
+  <button id="next" type="button" aria-label="次のスライド">▶</button>
+</nav>
+
+<script>
+(() => {
+  const stage = document.getElementById('stage');
+  const slides = [...stage.querySelectorAll('.slide')];
+  const counter = document.getElementById('counter');
+  const progress = document.getElementById('progress');
+  let current = 0;
+
+  // Keep the 1280x720 stage fully visible whatever the window size is.
+  const fit = () => {
+    const scale = Math.min(window.innerWidth / 1280, window.innerHeight / 720);
+    stage.style.transform = `translate(-50%, -50%) scale(${scale})`;
+  };
+
+  const show = (index) => {
+    current = Math.max(0, Math.min(slides.length - 1, index));
+    slides.forEach((slide, i) => slide.classList.toggle('is-active', i === current));
+    counter.textContent = `${current + 1} / ${slides.length}`;
+    progress.style.width = `${((current + 1) / slides.length) * 100}%`;
+    if (location.hash !== `#${current + 1}`) {
+      history.replaceState(null, '', `#${current + 1}`);
+    }
+    // Only the visible slide's video plays.
+    stage.querySelectorAll('video').forEach((video) => {
+      if (slides[current].contains(video)) {
+        video.play().catch(() => {});
+      } else {
+        video.pause();
+      }
+    });
+  };
+
+  document.getElementById('prev').addEventListener('click', () => show(current - 1));
+  document.getElementById('next').addEventListener('click', () => show(current + 1));
+
+  document.addEventListener('keydown', (event) => {
+    if (event.target.closest('video')) return;
+    switch (event.key) {
+      case 'ArrowRight': case 'ArrowDown': case 'PageDown': case ' ': case 'Enter':
+        event.preventDefault(); show(current + 1); break;
+      case 'ArrowLeft': case 'ArrowUp': case 'PageUp':
+        event.preventDefault(); show(current - 1); break;
+      case 'Home': event.preventDefault(); show(0); break;
+      case 'End': event.preventDefault(); show(slides.length - 1); break;
+    }
+  });
+
+  window.addEventListener('resize', fit);
+  window.addEventListener('hashchange', () => show((Number(location.hash.slice(1)) || 1) - 1));
+
+  slides.forEach((slide, i) => {
+    const page = slide.querySelector('.page');
+    if (page) page.textContent = `${i + 1} / ${slides.length}`;
+  });
+
+  fit();
+  show((Number(location.hash.slice(1)) || 1) - 1);
+})();
+</script>
 </body>
 </html>
-
